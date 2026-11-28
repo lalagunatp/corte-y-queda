@@ -133,6 +133,7 @@ footer { color: var(--muted); font-size: 0.9rem; }
     <a href="#linea">Ordenar y cortar</a>
     <a href="#editar">Editar un clip</a>
     <a href="#ia">Limpiar la voz y encuadrar</a>
+    <a href="#encima">Imágenes y videos encima</a>
     <a href="#texto">Poner texto</a>
     <a href="#subtitulos">Subtítulos</a>
     <a href="#narrar">Narrar con voces</a>
@@ -160,6 +161,7 @@ footer { color: var(--muted); font-size: 0.9rem; }
       <ol>
         <li>Elige tus archivos, o arrástralos a la ventana.</li>
         <li>Toca un archivo de la lista para ponerlo en la línea de tiempo (también puedes arrastrarlo a una fila).</li>
+        <li>¿Quieres un logo, una foto o un video chico encima de tu video? Toca <span class="btn">Encima del video</span> debajo del archivo. Más detalles en <a href="#encima">Imágenes y videos encima</a>.</li>
         <li>¿Quieres solo el sonido de un video, sin la imagen? Toca <span class="btn">Solo el sonido</span> debajo del video: se pone en una fila de sonido. También puedes arrastrar el video a una fila de sonido.</li>
         <li>Para la música de fondo: <span class="btn">Mi música</span> abre una canción de tu equipo, y <span class="btn">Música gratis</span> te lleva a bibliotecas gratuitas, con notas sobre sus licencias.</li>
       </ol>
@@ -188,6 +190,7 @@ footer { color: var(--muted); font-size: 0.9rem; }
         <li><b>Sonido:</b> volumen, <b>Quitar ruido de fondo</b> y <b>Voz más clara (ecualizador)</b>. Más detalles en <a href="#ia">Limpiar la voz y encuadrar</a>.</li>
         <li><b>Imagen y sonido</b> (en los videos): <span class="btn">Usar solo el audio</span> pasa el clip a una fila de sonido; se oye, pero la imagen no sale. <span class="btn">Mostrar también la imagen</span> lo devuelve.</li>
         <li><b>Aparecer y desaparecer:</b> fundidos al principio y al final.</li>
+        <li><b>Recortar</b>, <b>Forma</b> (redondeada o en círculo), <b>Borde y sombra</b> y <b>Animación de entrada</b>: se explican en <a href="#encima">Imágenes y videos encima</a> y sirven para cualquier foto o video.</li>
         <li><b>Girar y hacer zoom</b>; en <b>Avanzado</b> están la posición, la opacidad, el brillo, el contraste y la saturación.</li>
       </ul>
       <p class="tip">¿Te equivocaste? <span class="btn">Deshacer</span> está debajo de la vista previa (<kbd>Ctrl</kbd>+<kbd>Z</kbd>). Guarda hasta 200 pasos.</p>
@@ -219,13 +222,32 @@ footer { color: var(--muted); font-size: 0.9rem; }
       <p class="tip">Todo se hace en tu equipo: no se sube nada a internet ni se usa ninguna cuenta. Cualquier cambio se deshace con <span class="btn">Deshacer</span>.</p>
     </article>
 
+    <article class="guide" id="encima">
+      <div class="guide-head"><h3>Imágenes y videos encima</h3><span class="chip media">Archivos</span><span class="chip edit">Editar</span><span class="new">Nuevo</span></div>
+      <dl class="where"><dt>PC</dt><dd>Pestaña <b>Archivos</b> de la izquierda, botón <span class="btn">Encima del video</span> debajo de cada foto o video</dd><dt>Celular</dt><dd><b>Archivos</b> en la barra de abajo, el mismo botón</dd></dl>
+      <p>Sirve para poner un logo, un sticker, una foto o un video chico (picture-in-picture) encima de tu video.</p>
+      <ol>
+        <li>Pon la línea verde donde quieras que aparezca y toca <span class="btn">Encima del video</span>.</li>
+        <li>Aparece chico, arriba a la derecha, en su propia fila. Las fotos duran 5 segundos; tira de los bordes del clip para cambiarlo.</li>
+        <li>En la vista previa, <b>arrástralo</b> para moverlo y <b>tira de una esquina</b> (los círculos blancos) para agrandarlo o achicarlo. Con el dedo funciona igual.</li>
+      </ol>
+      <p>Con la foto o el video tocado, en <b>Editar</b> también puedes:</p>
+      <ul>
+        <li><b>Recortar:</b> quita un poco de cada borde (Arriba, Abajo, Izquierda, Derecha), o toca <b>Cuadrado</b>, <b>Horizontal</b> o <b>Vertical</b>. Lo que queda no cambia de tamaño ni de lugar. <span class="btn">Quitar el recorte</span> lo deja como estaba.</li>
+        <li><b>Forma:</b> <b>Normal</b>, <b>Redondeada</b> (ajusta cuánto con <b>Redondeo</b>) o <b>Círculo</b>, ideal para una foto de perfil.</li>
+        <li><b>Borde y sombra:</b> un borde del color y el grosor que quieras, y una sombra suave alrededor.</li>
+        <li><b>Animación de entrada:</b> <b>Crecer</b>, <b>Rebote</b>, <b>Desde la izquierda</b>, <b>Desde la derecha</b> o <b>Desde abajo</b>. Al elegirla se reproduce una vez para que la veas.</li>
+      </ul>
+      <p class="tip">Si un video llena todo el cuadro, tocarlo en la vista previa reproduce o pausa. Para moverlo, primero tócalo en la línea de tiempo. <span class="btn">Dejar la imagen como al principio</span> (en <b>Avanzado</b>) quita todos estos cambios de una vez.</p>
+    </article>
+
     <article class="guide" id="texto">
       <div class="guide-head"><h3>Poner texto encima del video</h3><span class="chip text">Texto</span></div>
       <dl class="where"><dt>PC</dt><dd>Botón <span class="btn">Texto</span> arriba, <span class="btn">Añadir texto</span> en la línea de tiempo, o <kbd>T</kbd></dd><dt>Celular</dt><dd><b>Texto</b> en la barra de abajo</dd></dl>
       <ol>
         <li>El texto aparece en la línea verde y dura 3 segundos; tira de sus bordes para cambiarlo.</li>
         <li>En <b>Editar</b> escribe la frase y elige un <b>estilo listo</b>, o cambia el tipo de letra, el color, la sombra y la alineación.</li>
-        <li>Para moverlo usa <b>Posición</b> (Arriba, Centro, Abajo). Si tocas un texto en la vista previa, se abre para editarlo.</li>
+        <li>Para moverlo, arrástralo en la vista previa o usa <b>Posición</b> (Arriba, Centro, Abajo). Si tocas un texto en la vista previa, se abre para editarlo.</li>
       </ol>
     </article>
 
