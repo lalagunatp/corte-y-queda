@@ -52,7 +52,8 @@ export function newProject(opts: { name?: string; width?: number; height?: numbe
   };
 }
 
-const narrationClipBase: Omit<MediaClip, "id" | "trackId" | "assetId" | "start" | "duration"> = {
+/** Valores de un clip recién puesto: sin cambios de imagen ni de sonido. */
+const mediaClipBase: Omit<MediaClip, "id" | "trackId" | "assetId" | "start" | "duration"> = {
   type: "media",
   inPoint: 0,
   speed: 1,
@@ -111,6 +112,11 @@ interface EditorState {
   removeAssetFromProject(id: string): void;
   /** Con audioOnly (o al soltarlo en una fila de sonido) un video se pone solo como sonido. */
   addClipFromAsset(assetId: string, at?: { trackId?: string; start?: number; audioOnly?: boolean }): void;
+  /**
+   * Pone una imagen (o video) encima de lo que se ve en el cabezal, chica y en una esquina, en una
+   * fila de video por encima de las que ya tienen algo en ese tramo (la crea si hace falta).
+   */
+  addOverlay(assetId: string): void;
   /** Pasa un clip de video a una fila de sonido (solo se oye) o lo devuelve a una de video. */
   setAudioOnly(clipId: string, on: boolean): void;
   addText(text?: string): void;
@@ -274,6 +280,50 @@ export const useEditor = create<EditorState>((set, get) => ({
     set({ selected: [clip.id] });
   },
 
+  addOverlay: (assetId) => {
+    const { project, time } = get();
+    const asset = project.assets.find((a) => a.id === assetId);
+    if (!asset || asset.kind === "audio") return;
+    const duration = asset.kind === "image" ? 5 : asset.duration;
+    const end = time + duration;
+    const busy = (t: Track) => project.clips.some((c) => c.trackId === t.id && c.start < end && clipEnd(c) > time);
+    // La lista va de arriba abajo: la fila nueva tiene que quedar sobre la más alta ocupada.
+    const highest = project.tracks.findIndex((t) => t.kind === "video" && !t.hidden && busy(t));
+    const above = highest < 0 ? project.tracks : project.tracks.slice(0, highest);
+    let track = [...above].reverse().find((t) => t.kind === "video" && !t.hidden && !busy(t));
+    const extra: Track[] = [];
+    if (!track) {
+      const n = project.tracks.filter((t) => t.kind === "video").length + 1;
+      track = { id: uid("track"), kind: "video", name: `Video ${n}`, muted: false, hidden: false };
+      extra.push(track);
+    }
+    // Un tercio del ancho del cuadro, en la esquina de arriba a la derecha y con un margen.
+    const scale = 0.35;
+    const fit = asset.width && asset.height ? Math.min(project.width / asset.width, project.height / asset.height) : 1;
+    const w = (asset.width || project.width) * fit * scale;
+    const h = (asset.height || project.height) * fit * scale;
+    const margin = Math.min(project.width, project.height) * 0.05;
+    const clip: MediaClip = {
+      ...mediaClipBase,
+      id: uid("clip"),
+      assetId,
+      trackId: track.id,
+      start: time,
+      duration,
+      scale,
+      x: ((project.width - margin - w / 2) * 2) / project.width - 1,
+      y: ((margin + h / 2) * 2) / project.height - 1,
+    };
+    const at = highest < 0 ? project.tracks.findIndex((t) => t.kind === "video") : highest;
+    get().edit((p) => {
+      const tracks = [...p.tracks];
+      // Justo encima de la fila ocupada, para no tapar los textos que van más arriba.
+      if (extra.length) tracks.splice(Math.max(0, at), 0, ...extra);
+      return { tracks, clips: [...p.clips, clip] };
+    });
+    set({ selected: [clip.id] });
+  },
+
   setAudioOnly: (clipId, on) => {
     const { project } = get();
     const clip = project.clips.find((c): c is MediaClip => c.id === clipId && c.type === "media");
@@ -355,7 +405,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     const existing = project.tracks.find((t) => t.role === "narration");
     const track: Track = existing ?? { id: uid("track"), kind: "audio", name: "Narración", muted: false, hidden: false, role: "narration" };
     const created: MediaClip[] = items.map(({ start, asset, narration }) => ({
-      ...narrationClipBase,
+      ...mediaClipBase,
       id: uid("clip"),
       trackId: track.id,
       assetId: asset.id,

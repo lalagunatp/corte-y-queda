@@ -1,5 +1,5 @@
 import type { VideoSample } from "mediabunny";
-import type { Clip, MediaClip, Project, Reframe, TextClip } from "../types";
+import type { Clip, Crop, MediaClip, Project, Reframe, TextClip } from "../types";
 import { applyCase, cssFont, isClear } from "../text";
 import { fadeFactor, isActive } from "../util";
 
@@ -52,33 +52,53 @@ function sourceSize(s: FrameSource): [number, number] {
   return [s.displayWidth, s.displayHeight];
 }
 
-function drawMedia(ctx: CanvasRenderingContext2D, p: Project, c: MediaClip, src: FrameSource, t: number) {
+function drawMedia(ctx: CanvasRenderingContext2D, p: Project, c: MediaClip, src: FrameSource, t: number): Rect | null {
   const [sw, sh] = sourceSize(src);
-  if (!sw || !sh) return;
-  // Con reencuadre la imagen llena todo el cuadro (sin franjas) y se desplaza para seguir a la persona.
-  const fit = (c.reframe ? Math.max(p.width / sw, p.height / sh) : Math.min(p.width / sw, p.height / sh)) * c.scale;
-  const w = sw * fit;
-  const h = sh * fit;
-  let cx = p.width / 2 + (c.x * p.width) / 2;
-  let cy = p.height / 2 + (c.y * p.height) / 2;
+  if (!sw || !sh) return null;
+  const crop = c.crop ?? NO_CROP;
+  const kw = Math.max(0.02, 1 - crop.left - crop.right);
+  const kh = Math.max(0.02, 1 - crop.top - crop.bottom);
+  // Con reencuadre la parte visible llena todo el cuadro (sin franjas) y se desplaza para seguir a la
+  // persona. Sin él, recortar no cambia el tamaño ni el sitio de lo que queda: solo quita los bordes.
+  const fit = (c.reframe ? Math.max(p.width / (sw * kw), p.height / (sh * kh)) : Math.min(p.width / sw, p.height / sh)) * c.scale;
+  const fullW = sw * fit;
+  const fullH = sh * fit;
+  const w = fullW * kw;
+  const h = fullH * kh;
+  let cx = p.width / 2 + (c.x * p.width) / 2 + ((crop.left - crop.right) / 2) * fullW;
+  let cy = p.height / 2 + (c.y * p.height) / 2 + ((crop.top - crop.bottom) / 2) * fullH;
   if (c.reframe) {
-    const [fx, fy] = reframeCenter(c.reframe, sourceTime(c, t));
+    const [rx, ry] = reframeCenter(c.reframe, sourceTime(c, t));
+    // El recorrido está en fracción del original: se pasa a fracción de la parte recortada.
+    const fx = (rx - crop.left) / kw;
+    const fy = (ry - crop.top) / kh;
     // La persona va al centro; «Horizontal» y «Vertical» sirven para corregirlo a mano.
     // Sin pasarse del borde: el cuadro siempre queda cubierto.
     const limit = (center: number, size: number, frame: number) =>
       size >= frame ? Math.min(size / 2, Math.max(frame - size / 2, center)) : frame / 2;
-    cx = limit(cx + (0.5 - fx) * w, w, p.width);
-    cy = limit(cy + (0.5 - fy) * h, h, p.height);
+    cx = limit(p.width / 2 + (c.x * p.width) / 2 + (0.5 - fx) * w, w, p.width);
+    cy = limit(p.height / 2 + (c.y * p.height) / 2 + (0.5 - fy) * h, h, p.height);
   }
   ctx.save();
   ctx.globalAlpha = c.opacity * fadeFactor(c, t);
   ctx.filter = `brightness(${c.brightness}) contrast(${c.contrast}) saturate(${c.saturation})`;
   ctx.translate(cx, cy);
   if (c.rotation) ctx.rotate((c.rotation * Math.PI) / 180);
-  if (src instanceof HTMLVideoElement || src instanceof HTMLImageElement) ctx.drawImage(src, -w / 2, -h / 2, w, h);
-  else src.draw(ctx, -w / 2, -h / 2, w, h);
+  if (c.crop) {
+    ctx.beginPath();
+    ctx.rect(-w / 2, -h / 2, w, h);
+    ctx.clip();
+  }
+  // Se dibuja el original entero, corrido para que la parte recortada caiga en el recuadro.
+  const dx = -w / 2 - crop.left * fullW;
+  const dy = -h / 2 - crop.top * fullH;
+  if (src instanceof HTMLVideoElement || src instanceof HTMLImageElement) ctx.drawImage(src, dx, dy, fullW, fullH);
+  else src.draw(ctx, dx, dy, fullW, fullH);
   ctx.restore();
+  return { x: cx - w / 2, y: cy - h / 2, w, h };
 }
+
+const NO_CROP: Crop = { left: 0, top: 0, right: 0, bottom: 0 };
 
 export interface Rect {
   x: number;
@@ -216,20 +236,18 @@ export function drawFrame(
   p: Project,
   t: number,
   sourceFor: (c: MediaClip) => FrameSource | null,
-  /** Recibe el recuadro de cada texto dibujado (coordenadas del proyecto), para poder tocarlo. */
-  onText?: (c: TextClip, box: Rect) => void,
+  /** Recibe el recuadro de cada clip dibujado (coordenadas del proyecto, sin el giro), para poder tocarlo. */
+  onBox?: (c: Clip, box: Rect) => void,
 ) {
   ctx.save();
   ctx.fillStyle = p.background;
   ctx.fillRect(0, 0, p.width, p.height);
   for (const c of visibleClips(p, t)) {
-    if (c.type === "text") {
-      const box = drawText(ctx, p, c, t);
-      onText?.(c, box);
-    }
+    if (c.type === "text") onBox?.(c, drawText(ctx, p, c, t));
     else {
       const src = sourceFor(c);
-      if (src) drawMedia(ctx, p, c, src, t);
+      const box = src && drawMedia(ctx, p, c, src, t);
+      if (box) onBox?.(c, box);
     }
   }
   ctx.restore();
