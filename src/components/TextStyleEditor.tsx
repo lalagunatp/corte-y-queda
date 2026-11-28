@@ -55,7 +55,7 @@ function StylePreview({ style, sample }: { style: TextStyle; sample: string }) {
   return <canvas ref={ref} width={220} height={96} className="style-thumb" />;
 }
 
-function ColorRow({ value, onPick, label }: { value: string; onPick(c: string): void; label: string }) {
+export function ColorRow({ value, onPick, label }: { value: string; onPick(c: string): void; label: string }) {
   const hex = value.slice(0, 7).toLowerCase();
   return (
     <div className="swatches">

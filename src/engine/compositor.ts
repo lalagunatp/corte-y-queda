@@ -79,23 +79,109 @@ function drawMedia(ctx: CanvasRenderingContext2D, p: Project, c: MediaClip, src:
     cx = limit(p.width / 2 + (c.x * p.width) / 2 + (0.5 - fx) * w, w, p.width);
     cy = limit(p.height / 2 + (c.y * p.height) / 2 + (0.5 - fy) * h, h, p.height);
   }
+  const [offX, offY, grow, alpha] = enterState(c, t, { cx, cy, w, h }, p);
+  cx += offX;
+  cy += offY;
+  const side = Math.min(w, h);
+  const radius = (side / 2) * Math.min(1, Math.max(0, c.corner ?? 0));
+  const clipped = !!c.crop || radius > 0;
+  const shadow = Math.min(1, Math.max(0, c.shadow ?? 0));
+  const border = Math.max(0, c.borderWidth ?? 0) * side;
+
+  /** Pinta la parte visible (recortada y con su forma) con su centro en el origen. */
+  const paint = (g: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D) => {
+    g.filter = `brightness(${c.brightness}) contrast(${c.contrast}) saturate(${c.saturation})`;
+    if (clipped) {
+      shapePath(g, w, h, radius);
+      g.clip();
+    }
+    // Se dibuja el original entero, corrido para que la parte recortada caiga en el recuadro.
+    const dx = -w / 2 - crop.left * fullW;
+    const dy = -h / 2 - crop.top * fullH;
+    if (src instanceof HTMLVideoElement || src instanceof HTMLImageElement) g.drawImage(src, dx, dy, fullW, fullH);
+    else src.draw(g, dx, dy, fullW, fullH);
+  };
+
   ctx.save();
-  ctx.globalAlpha = c.opacity * fadeFactor(c, t);
-  ctx.filter = `brightness(${c.brightness}) contrast(${c.contrast}) saturate(${c.saturation})`;
+  ctx.globalAlpha = c.opacity * fadeFactor(c, t) * alpha;
   ctx.translate(cx, cy);
   if (c.rotation) ctx.rotate((c.rotation * Math.PI) / 180);
-  if (c.crop) {
-    ctx.beginPath();
-    ctx.rect(-w / 2, -h / 2, w, h);
-    ctx.clip();
+  if (grow !== 1) ctx.scale(grow, grow);
+  if (shadow > 0) {
+    // La sombra sigue la silueta de lo que se dibuja (también la transparencia de un PNG).
+    ctx.shadowColor = `rgba(0, 0, 0, ${0.25 + 0.5 * shadow})`;
+    ctx.shadowBlur = side * 0.12 * shadow * grow;
+    ctx.shadowOffsetY = side * 0.03 * shadow * grow;
   }
-  // Se dibuja el original entero, corrido para que la parte recortada caiga en el recuadro.
-  const dx = -w / 2 - crop.left * fullW;
-  const dy = -h / 2 - crop.top * fullH;
-  if (src instanceof HTMLVideoElement || src instanceof HTMLImageElement) ctx.drawImage(src, dx, dy, fullW, fullH);
-  else src.draw(ctx, dx, dy, fullW, fullH);
+  if (shadow > 0 && clipped) {
+    // El recorte cortaría también la sombra: la imagen se arma aparte y se pega con su sombra.
+    const layer = scratch(Math.ceil(w), Math.ceil(h));
+    const g = layer.getContext("2d")!;
+    g.save();
+    g.clearRect(0, 0, layer.width, layer.height);
+    g.translate(w / 2, h / 2);
+    paint(g);
+    g.restore();
+    ctx.drawImage(layer, 0, 0, w, h, -w / 2, -h / 2, w, h);
+  } else {
+    ctx.save();
+    paint(ctx);
+    ctx.restore();
+  }
+  if (border > 0) {
+    ctx.shadowColor = "transparent";
+    ctx.lineWidth = border;
+    ctx.strokeStyle = c.borderColor ?? "#ffffff";
+    // Por dentro del contorno, para que el borde no agrande la imagen.
+    shapePath(ctx, w - border, h - border, Math.max(0, radius - border / 2));
+    ctx.stroke();
+  }
   ctx.restore();
-  return { x: cx - w / 2, y: cy - h / 2, w, h };
+  return { x: cx - (w * grow) / 2, y: cy - (h * grow) / 2, w: w * grow, h: h * grow };
+}
+
+function shapePath(g: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, w: number, h: number, radius: number) {
+  g.beginPath();
+  if (radius > 0) g.roundRect(-w / 2, -h / 2, w, h, radius);
+  else g.rect(-w / 2, -h / 2, w, h);
+}
+
+let scratchCanvas: OffscreenCanvas | null = null;
+
+/** Lienzo auxiliar reutilizado entre fotogramas; solo crece. */
+function scratch(w: number, h: number): OffscreenCanvas {
+  if (!scratchCanvas) scratchCanvas = new OffscreenCanvas(w, h);
+  if (scratchCanvas.width < w) scratchCanvas.width = w;
+  if (scratchCanvas.height < h) scratchCanvas.height = h;
+  return scratchCanvas;
+}
+
+/** Duración de la animación de entrada (s). */
+export const ENTER_TIME = 0.5;
+
+/**
+ * Estado de la animación de entrada en t: desplazamiento (x, y), escala y opacidad. Las que entran
+ * por un lado empiezan justo fuera del cuadro.
+ */
+function enterState(c: MediaClip, t: number, b: { cx: number; cy: number; w: number; h: number }, p: Project): [number, number, number, number] {
+  const k = Math.min(1, Math.max(0, (t - c.start) / Math.min(ENTER_TIME, c.duration / 2)));
+  if (!c.enter || k >= 1) return [0, 0, 1, 1];
+  const out = 1 - (1 - k) ** 3;
+  switch (c.enter) {
+    case "grow":
+      return [0, 0, 0.3 + 0.7 * out, out];
+    case "pop": {
+      // Se pasa un poco de tamaño y vuelve, como un rebote.
+      const back = 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2;
+      return [0, 0, Math.max(0.01, back), Math.min(1, k * 3)];
+    }
+    case "left":
+      return [-(1 - out) * (b.cx + b.w / 2), 0, 1, 1];
+    case "right":
+      return [(1 - out) * (p.width - b.cx + b.w / 2), 0, 1, 1];
+    case "up":
+      return [0, (1 - out) * (p.height - b.cy + b.h / 2), 1, 1];
+  }
 }
 
 const NO_CROP: Crop = { left: 0, top: 0, right: 0, bottom: 0 };

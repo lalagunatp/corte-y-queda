@@ -26,10 +26,12 @@ y sus prioridades salen de las quejas más repetidas de los usuarios de editores
 - Vista previa en tiempo real con volumen, fundidos, velocidad (0,25×–4×), escala, posición, rotación,
   opacidad, brillo, contraste y saturación.
 - Texto con color, fondo, negrita, posición y fundidos.
-- **Recortar** fotos y videos por cada borde, o en cuadrado, horizontal o vertical con un toque.
-- **Imágenes encima del video** (logos, stickers, fotos): «Encima del video» la pone chica en una
-  esquina, en su propia fila; en la vista previa se arrastra para moverla y se tira de sus esquinas
-  para cambiarle el tamaño.
+- **Recortar** fotos y videos por cada borde, o en cuadrado, horizontal o vertical con un toque;
+  forma normal, con esquinas redondeadas o en **círculo** (ideal para una foto de perfil).
+- **Borde** de color, **sombra** y **animación de entrada** (crecer, rebote o desde un lado).
+- **Imágenes y videos encima del video** (logos, stickers, picture-in-picture): «Encima del video»
+  los pone chicos en una esquina, en su propia fila; en la vista previa se arrastran para moverlos
+  y se tira de sus esquinas para cambiarles el tamaño.
 - Transiciones: superpón dos clips en la misma pista y usa fundido de salida y de entrada.
 - Formatos 16:9, 9:16, 1:1 y 4:5; 24–60 fps.
 - **Editor de subtítulos**: lista de líneas con texto, inicio y fin editables; añadir en el cabezal,

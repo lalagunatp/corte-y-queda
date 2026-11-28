@@ -1,11 +1,12 @@
 import { voiceById } from "../ai/voices";
 import { useEditor } from "../store";
-import type { Crop, MediaClip, TextClip } from "../types";
+import { ENTER_TIME } from "../engine/compositor";
+import type { Crop, EnterAnimation, MediaClip, TextClip } from "../types";
 import { useUi } from "../ui";
 import { Icon } from "./Icon";
 import { Segmented, Slider, Toggle } from "./controls";
 import { ReframeSection, needsReframe } from "./Reframe";
-import { TextStyleEditor, sampleOf } from "./TextStyleEditor";
+import { ColorRow, TextStyleEditor, sampleOf } from "./TextStyleEditor";
 import { VoiceCut } from "./VoiceCut";
 
 const FILTERS = [
@@ -113,6 +114,95 @@ function CropSection({ clip, width, height }: { clip: MediaClip; width: number; 
         />
       ))}
       {clip.crop && <button onClick={() => set(NO_CROP)}>Quitar el recorte</button>}
+    </section>
+  );
+}
+
+function ShapeSection({ clip, width, height }: { clip: MediaClip; width: number; height: number }) {
+  const update = useEditor((s) => s.updateClip);
+  const u = (patch: Partial<MediaClip>) => update(clip.id, patch);
+  const corner = clip.corner ?? 0;
+  const shape = corner <= 0 ? "none" : corner >= 0.99 ? "circle" : "round";
+  return (
+    <section className="group">
+      <h4>Forma</h4>
+      <Segmented
+        value={shape}
+        onPick={(v) =>
+          v === "none"
+            ? u({ corner: undefined })
+            : v === "round"
+              ? u({ corner: 0.3 })
+              : // Un círculo pide una parte cuadrada: si no lo es, se recorta al centro.
+                u({ corner: 1, crop: width && height && Math.abs(visibleRatio(clip, width, height) - 1) > 0.01 ? cropTo(1, width, height) : clip.crop })
+        }
+        options={[
+          { value: "none", label: "Normal" },
+          { value: "round", label: "Redondeada" },
+          { value: "circle", label: "Círculo" },
+        ]}
+      />
+      {corner > 0 && (
+        <Slider label="Redondeo" value={corner} min={0.02} max={1} step={0.01} format={(v) => `${Math.round(v * 100)}`} unit="%" onChange={(v) => u({ corner: v })} />
+      )}
+    </section>
+  );
+}
+
+/** Proporción (ancho / alto) de la parte que se ve después del recorte. */
+function visibleRatio(clip: MediaClip, width: number, height: number) {
+  const c = clip.crop ?? NO_CROP;
+  return (width * (1 - c.left - c.right)) / (height * (1 - c.top - c.bottom));
+}
+
+function LookSection({ clip }: { clip: MediaClip }) {
+  const update = useEditor((s) => s.updateClip);
+  const u = (patch: Partial<MediaClip>) => update(clip.id, patch);
+  const border = clip.borderWidth ?? 0;
+  const shadow = clip.shadow ?? 0;
+  return (
+    <section className="group">
+      <h4>Borde y sombra</h4>
+      <Toggle on={border > 0} label="Borde" onChange={(v) => u(v ? { borderWidth: 0.03, borderColor: clip.borderColor ?? "#ffffff" } : { borderWidth: undefined })} />
+      {border > 0 && (
+        <>
+          <ColorRow value={clip.borderColor ?? "#ffffff"} label="Color del borde" onPick={(borderColor) => u({ borderColor })} />
+          <Slider label="Grosor" value={border} min={0.005} max={0.15} step={0.005} format={(v) => `${Math.round(v * 100)}`} unit="%" onChange={(v) => u({ borderWidth: v })} />
+        </>
+      )}
+      <Toggle on={shadow > 0} label="Sombra" onChange={(v) => u({ shadow: v ? 0.6 : undefined })} />
+      {shadow > 0 && (
+        <Slider label="Intensidad" value={shadow} min={0.1} max={1} step={0.05} format={(v) => `${Math.round(v * 100)}`} unit="%" onChange={(v) => u({ shadow: v })} />
+      )}
+    </section>
+  );
+}
+
+const ENTERS: { value: EnterAnimation | "none"; label: string }[] = [
+  { value: "none", label: "Ninguna" },
+  { value: "grow", label: "Crecer" },
+  { value: "pop", label: "Rebote" },
+  { value: "left", label: "Desde la izquierda" },
+  { value: "right", label: "Desde la derecha" },
+  { value: "up", label: "Desde abajo" },
+];
+
+function EnterSection({ clip }: { clip: MediaClip }) {
+  const update = useEditor((s) => s.updateClip);
+  const pick = (v: EnterAnimation | "none") => {
+    update(clip.id, { enter: v === "none" ? undefined : v });
+    // Se ve la animación al momento: el cabezal vuelve al inicio del clip.
+    if (v !== "none") {
+      const s = useEditor.getState();
+      s.setTime(clip.start);
+      s.setPlaying(true);
+      setTimeout(() => useEditor.getState().setPlaying(false), (ENTER_TIME + 0.3) * 1000);
+    }
+  };
+  return (
+    <section className="group">
+      <h4>Animación de entrada</h4>
+      <Segmented value={clip.enter ?? "none"} onPick={pick} options={ENTERS} wrap />
     </section>
   );
 }
@@ -243,6 +333,9 @@ function MediaInspector({ clip }: { clip: MediaClip }) {
       )}
 
       {visual && <CropSection clip={clip} width={asset?.width ?? 0} height={asset?.height ?? 0} />}
+      {visual && <ShapeSection clip={clip} width={asset?.width ?? 0} height={asset?.height ?? 0} />}
+      {visual && <LookSection clip={clip} />}
+      {visual && <EnterSection clip={clip} />}
 
       {visual && (
         <section className="group">
@@ -279,7 +372,7 @@ function MediaInspector({ clip }: { clip: MediaClip }) {
             <Slider label="Brillo" value={clip.brightness} min={0} max={2} step={0.01} onChange={(v) => u({ brightness: v })} />
             <Slider label="Contraste" value={clip.contrast} min={0} max={2} step={0.01} onChange={(v) => u({ contrast: v })} />
             <Slider label="Saturación" value={clip.saturation} min={0} max={3} step={0.01} onChange={(v) => u({ saturation: v })} />
-            <button onClick={() => u({ x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, brightness: 1, contrast: 1, saturation: 1, crop: undefined })}>
+            <button onClick={() => u({ x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, brightness: 1, contrast: 1, saturation: 1, crop: undefined, corner: undefined, borderWidth: undefined, shadow: undefined, enter: undefined })}>
               Dejar la imagen como al principio
             </button>
           </>

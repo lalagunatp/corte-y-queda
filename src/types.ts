@@ -73,6 +73,15 @@ export interface MediaClip extends ClipBase, Transform {
   reframe?: Reframe;
   /** Recorte de la imagen; sin valor = imagen entera. */
   crop?: Crop;
+  /** Redondeo de las esquinas, 0..1 (1 = círculo si la parte visible es cuadrada, píldora si no). */
+  corner?: number;
+  /** Grosor del borde en fracción del lado corto de la imagen; sin valor o 0 = sin borde. */
+  borderWidth?: number;
+  borderColor?: string;
+  /** Sombra alrededor de la imagen, 0..1 (intensidad); sin valor o 0 = sin sombra. */
+  shadow?: number;
+  /** Cómo entra en escena al empezar el clip. */
+  enter?: EnterAnimation;
   /** Si el audio es una narración: lo necesario para volver a leerla con otra voz o texto. */
   narration?: Narration;
 }
@@ -85,6 +94,8 @@ export interface MediaClip extends ClipBase, Transform {
 export interface Reframe {
   points: [number, number, number][];
 }
+
+export type EnterAnimation = "grow" | "pop" | "left" | "right" | "up";
 
 /** Lo que se quita de cada borde, en fracción del ancho o alto original (0..1). */
 export interface Crop {
