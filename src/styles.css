@@ -187,6 +187,9 @@ p { margin: 6px 0; line-height: 1.45; }
 .segmented { display: flex; background: var(--surface-2); border-radius: 9px; padding: 3px; gap: 2px; }
 .segmented button { flex: 1; min-height: calc(var(--tap) - 4px); background: transparent; color: var(--muted); border-radius: 7px; padding: 4px 6px; flex-direction: column; gap: 0; }
 .segmented button small { font-size: 0.78em; opacity: 0.8; }
+/* Muchas opciones: en filas de tres. */
+.segmented.wrap { flex-wrap: wrap; }
+.segmented.wrap button { flex: 1 1 30%; }
 .segmented button.on { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px var(--shadow-strong); }
 
 .choices { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }

@@ -25,9 +25,9 @@ export function Slider(props: { label: string; value: number; min: number; max: 
   );
 }
 
-export function Segmented<T extends string | number>(props: { options: { value: T; label: string }[]; value: T | null; onPick(v: T): void }) {
+export function Segmented<T extends string | number>(props: { options: { value: T; label: string }[]; value: T | null; onPick(v: T): void; wrap?: boolean }) {
   return (
-    <div className="segmented">
+    <div className={props.wrap ? "segmented wrap" : "segmented"}>
       {props.options.map((o) => (
         <button key={String(o.value)} className={props.value === o.value ? "on" : ""} onClick={() => props.onPick(o.value)}>
           {o.label}

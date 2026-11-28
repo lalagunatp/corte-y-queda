@@ -42,7 +42,7 @@ export function MediaBin() {
 
   const overlay = (id: string) => {
     useEditor.getState().addOverlay(id);
-    useEditor.getState().setStatus("Puesta encima del video: arrástrala o tira de sus esquinas en la vista previa");
+    useEditor.getState().setStatus("Encima del video: arrástralo o tira de sus esquinas en la vista previa");
     useUi.getState().setSheet(null);
   };
 
@@ -75,8 +75,8 @@ export function MediaBin() {
             </div>
             <div className="name">{a.name}</div>
           </button>
-          {a.kind === "image" && (
-            <button className="asset-audio" onClick={() => overlay(a.id)} title={`Poner «${a.name}» chica encima del video, donde está el cabezal`}>
+          {a.kind !== "audio" && (
+            <button className="asset-audio" onClick={() => overlay(a.id)} title={`Poner «${a.name}» en chico encima del video, donde está el cabezal`}>
               <Icon name="image" size={13} /> Encima del video
             </button>
           )}
