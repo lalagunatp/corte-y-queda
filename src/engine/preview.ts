@@ -43,6 +43,22 @@ export function buildVoiceClean(ctx: BaseAudioContext): [BiquadFilterNode, Dynam
   return [hp, comp];
 }
 
+export interface ClipBox {
+  id: string;
+  box: Rect;
+  media: boolean;
+}
+
+/** Diámetro de las esquinas para cambiar el tamaño, en píxeles de pantalla. */
+export const HANDLE = 14;
+
+export const corners = (b: Rect): [number, number][] => [
+  [b.x, b.y],
+  [b.x + b.w, b.y],
+  [b.x, b.y + b.h],
+  [b.x + b.w, b.y + b.h],
+];
+
 /**
  * Motor de vista previa: un elemento multimedia por clip, sincronizado con el reloj del
  * proyecto, y el audio enrutado por Web Audio para volumen, fundidos y limpieza de voz.
@@ -183,7 +199,7 @@ export class PreviewEngine {
     }
     for (const id of [...this.voices.keys()]) if (!live.has(id)) this.drop(id);
 
-    const boxes: { id: string; box: Rect }[] = [];
+    const boxes: ClipBox[] = [];
     drawFrame(
       ctx,
       p,
@@ -195,32 +211,49 @@ export class PreviewEngine {
         const el = this.voices.get(c.id)?.el;
         return el instanceof HTMLVideoElement && el.readyState >= 2 ? el : null;
       },
-      (c, box) => boxes.push({ id: c.id, box }),
+      (c, box) => boxes.push({ id: c.id, box, media: c.type === "media" }),
     );
-    this.textBoxes = boxes;
+    this.boxes = boxes;
 
-    // Marco del texto seleccionado: solo en la vista previa, nunca en la exportación.
+    // Marco del clip seleccionado: solo en la vista previa, nunca en la exportación.
     const scale = p.width / ctx.canvas.clientWidth || 1;
-    for (const { id, box } of boxes) {
+    for (const { id, box, media } of boxes) {
       if (!selected.includes(id)) continue;
       ctx.save();
       ctx.strokeStyle = "#3ecfb2";
       ctx.lineWidth = 2 * scale;
       ctx.setLineDash([6 * scale, 4 * scale]);
       ctx.strokeRect(box.x, box.y, box.w, box.h);
+      // Las esquinas de una imagen o video sirven para cambiarle el tamaño.
+      if (media) {
+        ctx.setLineDash([]);
+        ctx.fillStyle = "#ffffff";
+        const r = HANDLE * scale;
+        for (const [hx, hy] of corners(box)) {
+          ctx.beginPath();
+          ctx.arc(hx, hy, r / 2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
       ctx.restore();
     }
   }
 
-  private textBoxes: { id: string; box: Rect }[] = [];
+  private boxes: ClipBox[] = [];
 
-  /** Texto visible bajo un punto del lienzo (coordenadas del proyecto); el de encima gana. */
-  textAt(x: number, y: number): string | null {
-    for (let i = this.textBoxes.length - 1; i >= 0; i--) {
-      const { id, box } = this.textBoxes[i];
-      if (x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h) return id;
+  /** Clip visible bajo un punto del lienzo (coordenadas del proyecto); el de encima gana. */
+  clipAt(x: number, y: number): ClipBox | null {
+    for (let i = this.boxes.length - 1; i >= 0; i--) {
+      const { box } = this.boxes[i];
+      if (x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h) return this.boxes[i];
     }
     return null;
+  }
+
+  /** Recuadro del clip tal como se dibujó en el último fotograma. */
+  boxOf(id: string): ClipBox | null {
+    return this.boxes.find((b) => b.id === id) ?? null;
   }
 
   dispose() {

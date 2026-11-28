@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { PreviewEngine } from "../engine/preview";
+import { HANDLE, PreviewEngine, corners } from "../engine/preview";
 import { selectDuration, useEditor } from "../store";
-import { formatTime } from "../util";
+import { clamp, formatTime } from "../util";
 import { COMPACT_QUERY, useUi } from "../ui";
 import { Icon } from "./Icon";
 import { importIntoProject } from "./MediaBin";
@@ -86,19 +86,100 @@ export function Preview() {
     return () => ro.disconnect();
   }, [project.width, project.height]);
 
-  /** Tocar un texto lo abre para editarlo; tocar en otro sitio reproduce o pausa. */
-  const onStageClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  /** Arrastre en curso sobre la vista previa: mover un clip o cambiarle el tamaño por una esquina. */
+  const drag = useRef<{
+    id: string;
+    mode: "move" | "resize";
+    from: [number, number];
+    center: [number, number];
+    x: number;
+    y: number;
+    scale: number;
+    moved: boolean;
+  } | null>(null);
+
+  const toProject = (e: React.PointerEvent<HTMLCanvasElement>): [number, number] => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const x = ((e.clientX - rect.left) / rect.width) * project.width;
-    const y = ((e.clientY - rect.top) / rect.height) * project.height;
-    const id = playing ? null : engineRef.current?.textAt(x, y);
-    if (!id) return toggle();
+    return [((e.clientX - rect.left) / rect.width) * project.width, ((e.clientY - rect.top) / rect.height) * project.height];
+  };
+
+  const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const engine = engineRef.current;
+    if (playing || !engine || e.button !== 0) return;
+    const pt = toProject(e);
     const s = useEditor.getState();
-    s.select([id]);
-    const clip = s.project.clips.find((c) => c.id === id);
+    const perPixel = project.width / e.currentTarget.getBoundingClientRect().width;
+    const start = (id: string, mode: "move" | "resize") => {
+      const clip = s.project.clips.find((c) => c.id === id);
+      const box = engine.boxOf(id)?.box;
+      if (!clip || !box) return;
+      drag.current = {
+        id,
+        mode,
+        from: pt,
+        center: [box.x + box.w / 2, box.y + box.h / 2],
+        x: clip.x,
+        y: clip.y,
+        scale: clip.type === "media" ? clip.scale : 1,
+        moved: false,
+      };
+      e.currentTarget.setPointerCapture(e.pointerId);
+    };
+    // Primero las esquinas del clip elegido: cambian el tamaño.
+    for (const id of s.selected) {
+      const hit = engine.boxOf(id);
+      if (hit?.media && corners(hit.box).some(([x, y]) => Math.hypot(x - pt[0], y - pt[1]) <= HANDLE * perPixel)) return start(id, "resize");
+    }
+    const hit = engine.clipAt(pt[0], pt[1]);
+    if (!hit) return;
+    // Un video que llena todo el cuadro solo se arrastra si ya está elegido: tocarlo reproduce o pausa.
+    const fills = hit.box.x <= 1 && hit.box.y <= 1 && hit.box.x + hit.box.w >= project.width - 1 && hit.box.y + hit.box.h >= project.height - 1;
+    if (!hit.media || !fills || s.selected.includes(hit.id)) start(hit.id, "move");
+  };
+
+  const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const d = drag.current;
+    if (!d) return;
+    const [px, py] = toProject(e);
+    const s = useEditor.getState();
+    if (!d.moved) {
+      const perPixel = project.width / e.currentTarget.getBoundingClientRect().width;
+      if (Math.hypot(px - d.from[0], py - d.from[1]) < 4 * perPixel) return;
+      d.moved = true;
+      s.select([d.id]);
+      s.beginGesture();
+    }
+    if (d.mode === "move") {
+      const clip = s.project.clips.find((c) => c.id === d.id);
+      const limit = clip?.type === "text" ? 1 : 2;
+      s.updateClip(d.id, {
+        x: clamp(d.x + ((px - d.from[0]) * 2) / project.width, -limit, limit),
+        y: clamp(d.y + ((py - d.from[1]) * 2) / project.height, -limit, limit),
+      });
+    } else {
+      const k = Math.hypot(px - d.center[0], py - d.center[1]) / Math.max(1, Math.hypot(d.from[0] - d.center[0], d.from[1] - d.center[1]));
+      s.updateClip(d.id, { scale: clamp(d.scale * k, 0.05, 4) });
+    }
+  };
+
+  /** Tocar un clip lo elige (un texto se abre para editarlo); tocar en otro sitio reproduce o pausa. */
+  const onPointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.button !== 0) return;
+    const d = drag.current;
+    drag.current = null;
+    const s = useEditor.getState();
+    if (d?.moved) return s.endGesture();
+    if (!d) return toggle();
+    s.select([d.id]);
+    const clip = s.project.clips.find((c) => c.id === d.id);
     const isSubtitle = s.project.tracks.find((t) => t.id === clip?.trackId)?.role === "subtitles";
-    if (isSubtitle) useUi.getState().editSubtitle(id);
+    if (isSubtitle) useUi.getState().editSubtitle(d.id);
     else if (window.matchMedia(COMPACT_QUERY).matches) useUi.getState().setSheet("edit");
+  };
+
+  const onPointerCancel = () => {
+    if (drag.current?.moved) useEditor.getState().endGesture();
+    drag.current = null;
   };
 
   return (
@@ -109,7 +190,11 @@ export function Preview() {
           width={project.width}
           height={project.height}
           style={fit ? { width: fit.w, height: fit.h } : { visibility: "hidden" }}
-          onClick={empty ? undefined : onStageClick}
+          className={empty ? undefined : "editable"}
+          onPointerDown={empty ? undefined : onPointerDown}
+          onPointerMove={empty ? undefined : onPointerMove}
+          onPointerUp={empty ? undefined : onPointerUp}
+          onPointerCancel={empty ? undefined : onPointerCancel}
         />
         {empty && (
           <div className="welcome">

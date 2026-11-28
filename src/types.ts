@@ -71,6 +71,8 @@ export interface MediaClip extends ClipBase, Transform {
   denoise?: number;
   /** Reencuadre automático: el encuadre sigue a la persona detectada. */
   reframe?: Reframe;
+  /** Recorte de la imagen; sin valor = imagen entera. */
+  crop?: Crop;
   /** Si el audio es una narración: lo necesario para volver a leerla con otra voz o texto. */
   narration?: Narration;
 }
@@ -82,6 +84,14 @@ export interface MediaClip extends ClipBase, Transform {
  */
 export interface Reframe {
   points: [number, number, number][];
+}
+
+/** Lo que se quita de cada borde, en fracción del ancho o alto original (0..1). */
+export interface Crop {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
 }
 
 export interface Narration {

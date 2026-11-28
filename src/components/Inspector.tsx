@@ -1,6 +1,6 @@
 import { voiceById } from "../ai/voices";
 import { useEditor } from "../store";
-import type { MediaClip, TextClip } from "../types";
+import type { Crop, MediaClip, TextClip } from "../types";
 import { useUi } from "../ui";
 import { Icon } from "./Icon";
 import { Segmented, Slider, Toggle } from "./controls";
@@ -56,6 +56,63 @@ function NarrationInfo({ clip }: { clip: MediaClip }) {
       <button className="c-voice" onClick={() => open()} title="Cambiar la voz o el texto en el panel Narrar">
         <Icon name="mic" /> Cambiar voz o texto
       </button>
+    </section>
+  );
+}
+
+const NO_CROP: Crop = { left: 0, top: 0, right: 0, bottom: 0 };
+const SIDES = [
+  { key: "top", label: "Arriba" },
+  { key: "bottom", label: "Abajo" },
+  { key: "left", label: "Izquierda" },
+  { key: "right", label: "Derecha" },
+] as const;
+const OPPOSITE = { top: "bottom", bottom: "top", left: "right", right: "left" } as const;
+const SHAPES = [
+  { value: "square", label: "Cuadrado", ratio: 1 },
+  { value: "wide", label: "Horizontal", ratio: 16 / 9 },
+  { value: "tall", label: "Vertical", ratio: 9 / 16 },
+] as const;
+
+/** Recorte centrado que deja la imagen con la proporción pedida (ancho / alto). */
+function cropTo(ratio: number, width: number, height: number): Crop {
+  const own = width / height;
+  if (Math.abs(own - ratio) < 0.01) return NO_CROP;
+  const cut = (1 - (own > ratio ? ratio / own : own / ratio)) / 2;
+  return own > ratio ? { ...NO_CROP, left: cut, right: cut } : { ...NO_CROP, top: cut, bottom: cut };
+}
+
+function CropSection({ clip, width, height }: { clip: MediaClip; width: number; height: number }) {
+  const update = useEditor((s) => s.updateClip);
+  const crop = clip.crop ?? NO_CROP;
+  const set = (next: Crop) => update(clip.id, { crop: Object.values(next).some((v) => v > 0.001) ? next : undefined });
+  const near = (a: Crop, b: Crop) => SIDES.every(({ key }) => Math.abs(a[key] - b[key]) < 0.005);
+  const shape = clip.crop && width && height ? SHAPES.find((sh) => near(crop, cropTo(sh.ratio, width, height)))?.value ?? null : null;
+  return (
+    <section className="group">
+      <h4>Recortar</h4>
+      {width > 0 && height > 0 && (
+        <Segmented
+          value={shape}
+          onPick={(v) => set(cropTo(SHAPES.find((sh) => sh.value === v)!.ratio, width, height))}
+          options={SHAPES.map(({ value, label }) => ({ value, label }))}
+        />
+      )}
+      {SIDES.map(({ key, label }) => (
+        <Slider
+          key={key}
+          label={label}
+          value={crop[key]}
+          min={0}
+          max={0.9}
+          step={0.01}
+          format={(v) => `${Math.round(v * 100)}`}
+          unit="%"
+          // Siempre queda al menos un 5 % de la imagen entre los dos bordes opuestos.
+          onChange={(v) => set({ ...crop, [key]: Math.min(v, 0.95 - crop[OPPOSITE[key]]) })}
+        />
+      ))}
+      {clip.crop && <button onClick={() => set(NO_CROP)}>Quitar el recorte</button>}
     </section>
   );
 }
@@ -185,6 +242,8 @@ function MediaInspector({ clip }: { clip: MediaClip }) {
         <ReframeSection clip={clip} />
       )}
 
+      {visual && <CropSection clip={clip} width={asset?.width ?? 0} height={asset?.height ?? 0} />}
+
       {visual && (
         <section className="group">
           <h4>Girar y hacer zoom</h4>
@@ -220,7 +279,7 @@ function MediaInspector({ clip }: { clip: MediaClip }) {
             <Slider label="Brillo" value={clip.brightness} min={0} max={2} step={0.01} onChange={(v) => u({ brightness: v })} />
             <Slider label="Contraste" value={clip.contrast} min={0} max={2} step={0.01} onChange={(v) => u({ contrast: v })} />
             <Slider label="Saturación" value={clip.saturation} min={0} max={3} step={0.01} onChange={(v) => u({ saturation: v })} />
-            <button onClick={() => u({ x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, brightness: 1, contrast: 1, saturation: 1 })}>
+            <button onClick={() => u({ x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, brightness: 1, contrast: 1, saturation: 1, crop: undefined })}>
               Dejar la imagen como al principio
             </button>
           </>

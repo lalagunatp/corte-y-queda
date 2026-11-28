@@ -40,6 +40,12 @@ export function MediaBin() {
     useUi.getState().setSheet(null);
   };
 
+  const overlay = (id: string) => {
+    useEditor.getState().addOverlay(id);
+    useEditor.getState().setStatus("Puesta encima del video: arrástrala o tira de sus esquinas en la vista previa");
+    useUi.getState().setSheet(null);
+  };
+
   const onFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) void importIntoProject(e.target.files);
     e.target.value = "";
@@ -69,6 +75,11 @@ export function MediaBin() {
             </div>
             <div className="name">{a.name}</div>
           </button>
+          {a.kind === "image" && (
+            <button className="asset-audio" onClick={() => overlay(a.id)} title={`Poner «${a.name}» chica encima del video, donde está el cabezal`}>
+              <Icon name="image" size={13} /> Encima del video
+            </button>
+          )}
           {a.kind === "video" && (
             <button className="asset-audio" onClick={() => add(a.id, true)} title={`Poner solo el sonido de «${a.name}», sin la imagen`}>
               <Icon name="music" size={13} /> Solo el sonido
