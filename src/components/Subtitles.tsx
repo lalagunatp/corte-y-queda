@@ -382,13 +382,13 @@ export function Subtitles() {
         <Icon name="sparkles" /> {open === "generate" ? "Ocultar creación automática" : "Crear automáticamente"}
       </button>
       <div className="subs-actions">
-        <button onClick={add} title="Escribir tú un subtítulo donde está la línea verde">
+        <button className="sa-add" onClick={add} title="Escribir tú un subtítulo donde está la línea verde">
           <Icon name="plus" /> Añadir a mano
         </button>
-        <button className={open === "style" ? "on" : ""} onClick={() => setOpen(open === "style" ? null : "style")} disabled={!lines.length} title="Cambiar la letra, el color y el tamaño de todos los subtítulos">
+        <button className={`sa-style ${open === "style" ? "on" : ""}`} onClick={() => setOpen(open === "style" ? null : "style")} disabled={!lines.length} title="Cambiar la letra, el color y el tamaño de todos los subtítulos">
           <Icon name="type" /> Estilo
         </button>
-        <button className={open === "translate" ? "on" : ""} onClick={() => setOpen(open === "translate" ? null : "translate")} disabled={!lines.length} title="Pasar todos los subtítulos a otro idioma">
+        <button className={`sa-translate ${open === "translate" ? "on" : ""}`} onClick={() => setOpen(open === "translate" ? null : "translate")} disabled={!lines.length} title="Pasar todos los subtítulos a otro idioma">
           <Icon name="captions" /> Traducir
         </button>
         <details className="menu">

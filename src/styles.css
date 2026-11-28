@@ -238,9 +238,23 @@ p { margin: 6px 0; line-height: 1.45; }
 .tabs button.on { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px var(--shadow-strong); }
 
 /* ---------- Subtítulos ---------- */
-.subs { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
-.subs-actions { display: flex; gap: 6px; align-items: center; }
-.subs-actions > button { flex: 1; padding: 6px 8px; white-space: nowrap; min-width: 0; }
+.subs { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); container-type: inline-size; }
+/* En una columna angosta van en dos filas alineadas: «Añadir a mano» a lo ancho, luego Estilo, Traducir y el menú. */
+.subs-actions {
+  display: grid; gap: 6px; align-items: stretch;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--tap);
+  grid-template-areas: "add add add" "style translate more";
+}
+.subs-actions > button { padding: 6px 8px; white-space: nowrap; min-width: 0; }
+.subs-actions .sa-add { grid-area: add; }
+.subs-actions .sa-style { grid-area: style; }
+.subs-actions .sa-translate { grid-area: translate; }
+.subs-actions .menu { grid-area: more; }
+.subs-actions .menu > summary { width: 100%; height: 100%; }
+/* Con espacio, todo en una fila. */
+@container (min-width: 400px) {
+  .subs-actions { grid-template-columns: repeat(3, minmax(0, 1fr)) var(--tap); grid-template-areas: "add style translate more"; }
+}
 .auto-toggle.on { background: var(--surface-2); color: var(--text-2); }
 .subs-actions > button.on { background: var(--hover); box-shadow: inset 0 0 0 1px var(--line); }
 .subs-actions .menu > summary { background: var(--surface-2); }
